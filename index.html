@@ -119,7 +119,7 @@
     function loadNote(id){
       const raw = localStorage.getItem(storageKey(id))
       if(!raw) return null
-      try{ return JSON.parse(raw) }catch(e){ return null }
+      try{ return JSON.parse(raw)}catch(e){ return null }
     }
 
     function reorderTasks(tasksEl){
@@ -127,10 +127,9 @@
       const nonEmpty = tasks.filter(t => t.querySelector('input[type="text"]').value.trim() !== "")
       const empty = tasks.filter(t => t.querySelector('input[type="text"]').value.trim() === "")
 
-      tasks.forEach((t, i) => { t.style.transition = 'all 0.3s ease'; });
-
-      // Reorder with fade out/in animation
+      tasks.forEach(t => t.style.transition = 'all 0.3s ease');
       tasks.forEach(t => t.style.opacity = '0');
+
       setTimeout(()=>{
         tasksEl.innerHTML = ''
         nonEmpty.forEach(t => { tasksEl.appendChild(t); t.style.opacity = '1' })
@@ -167,6 +166,12 @@
           reorderTasks(tasksEl);
         }
       })
+
+      // Réordonner aussi quand on sort du champ de texte
+      input.addEventListener('blur', ()=>{
+        reorderTasks(tasksEl);
+        if(onChange) onChange();
+      });
 
       div.appendChild(cb)
       div.appendChild(input)
@@ -209,6 +214,7 @@
 
       titleEl.addEventListener('input', doSave)
       colorSelect.addEventListener('change', ()=>{ postit.dataset.color = colorSelect.value; doSave() })
+
       clearBtn.addEventListener('click', ()=>{
         titleEl.textContent = 'Titre'
         tasksEl.innerHTML = ''
