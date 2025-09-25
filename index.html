@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Post-it board</title>
+  <style>
+    :root{
+      --bg:#f4f6f8;
+      --gap:18px;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg); padding:30px;}
+    h1{font-size:20px;margin:0 0 18px 0}
+    .board{
+      display:grid;
+      grid-template-columns:repeat(2, 1fr);
+      gap:var(--gap);
+      max-width:980px;
+      margin:0 auto
+    }
+    .postit{
+      min-height:220px;padding:14px;border-radius:12px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.55);
+      position:relative;overflow:hidden;transform:rotate(-1deg);
+      transition:transform 120ms ease, box-shadow 120ms ease;
+      display:flex;flex-direction:column;align-items:flex-start;
+    }
+    .postit:hover{transform:rotate(0deg);box-shadow:0 12px 28px rgba(0,0,0,0.6)}
+    .postit[data-color="yellow"]{background:linear-gradient(180deg,#fff89c,#ffe94a)}
+    .postit[data-color="pink"]{background:linear-gradient(180deg,#ffc1d9,#ff94be)}
+    .postit[data-color="green"]{background:linear-gradient(180deg,#c8f5c2,#97ec8a)}
+    .postit[data-color="blue"]{background:linear-gradient(180deg,#c2e8ff,#8fd6ff)}
+
+    .title{font-weight:700;font-size:16px;margin:0 0 8px 0;outline:none;width:100%}
+    .tasks{display:flex;flex-direction:column;gap:6px;width:100%;flex:1;position:relative}
+    .task{display:flex;align-items:center;gap:6px;position:relative;transition:all 0.3s ease}
+    .task.removed{opacity:0;transform:translateY(-10px);transition:all 0.3s ease}
+    .task input[type="checkbox"]{flex-shrink:0}
+    .task input[type="text"]{flex:1;border:none;border-bottom:1px dashed rgba(0,0,0,0.5);background:transparent;outline:none;font-size:14px;padding:2px}
+
+    .controls{display:flex;gap:8px;margin-top:12px;align-items:center}
+    .btn{background:rgba(0,0,0,0.06);border:none;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px}
+    .btn:active{transform:translateY(1px)}
+    .color-select{padding:6px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);background:white}
+
+    footer{max-width:980px;margin:18px auto 0;color:#384151;font-size:13px}
+    .meta{display:flex;gap:10px;align-items:center}
+    @media (max-width:520px){.postit{min-height:180px;padding:12px;}}
+  </style>
+</head>
+<body>
+  <h1>Mes Post-it</h1>
+  <div class="board" id="board">
+    <div class="postit" data-id="1" data-color="yellow">
+      <div class="title" contenteditable="true" data-prop="title">Titre</div>
+      <div class="tasks" data-prop="tasks"></div>
+      <div class="controls">
+        <select class="color-select" data-action="color">
+          <option value="yellow">Jaune</option>
+          <option value="pink">Rose</option>
+          <option value="green">Vert</option>
+          <option value="blue">Bleu</option>
+        </select>
+        <button class="btn" data-action="clear">Effacer</button>
+      </div>
+    </div>
+
+    <div class="postit" data-id="2" data-color="pink">
+      <div class="title" contenteditable="true" data-prop="title">Titre</div>
+      <div class="tasks" data-prop="tasks"></div>
+      <div class="controls">
+        <select class="color-select" data-action="color">
+          <option value="yellow">Jaune</option>
+          <option value="pink">Rose</option>
+          <option value="green">Vert</option>
+          <option value="blue">Bleu</option>
+        </select>
+        <button class="btn" data-action="clear">Effacer</button>
+      </div>
+    </div>
+
+    <div class="postit" data-id="3" data-color="green">
+      <div class="title" contenteditable="true" data-prop="title">Titre</div>
+      <div class="tasks" data-prop="tasks"></div>
+      <div class="controls">
+        <select class="color-select" data-action="color">
+          <option value="yellow">Jaune</option>
+          <option value="pink">Rose</option>
+          <option value="green">Vert</option>
+          <option value="blue">Bleu</option>
+        </select>
+        <button class="btn" data-action="clear">Effacer</button>
+      </div>
+    </div>
+
+    <div class="postit" data-id="4" data-color="blue">
+      <div class="title" contenteditable="true" data-prop="title">Titre</div>
+      <div class="tasks" data-prop="tasks"></div>
+      <div class="controls">
+        <select class="color-select" data-action="color">
+          <option value="yellow">Jaune</option>
+          <option value="pink">Rose</option>
+          <option value="green">Vert</option>
+          <option value="blue">Bleu</option>
+        </select>
+        <button class="btn" data-action="clear">Effacer</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="meta">Les notes sont sauvegardées automatiquement dans votre navigateur (localStorage). Elles restent après fermeture/relance du site.</div>
+  </footer>
+
+  <script>
+    function storageKey(id){ return 'postit-' + id }
+    function saveNote(id, data){ localStorage.setItem(storageKey(id), JSON.stringify(data)) }
+    function loadNote(id){
+      const raw = localStorage.getItem(storageKey(id))
+      if(!raw) return null
+      try{ return JSON.parse(raw) }catch(e){ return null }
+    }
+
+    function reorderTasks(tasksEl){
+      const tasks = Array.from(tasksEl.querySelectorAll('.task'))
+      const nonEmpty = tasks.filter(t => t.querySelector('input[type="text"]').value.trim() !== "")
+      const empty = tasks.filter(t => t.querySelector('input[type="text"]').value.trim() === "")
+
+      tasks.forEach((t, i) => { t.style.transition = 'all 0.3s ease'; });
+
+      // Reorder with fade out/in animation
+      tasks.forEach(t => t.style.opacity = '0');
+      setTimeout(()=>{
+        tasksEl.innerHTML = ''
+        nonEmpty.forEach(t => { tasksEl.appendChild(t); t.style.opacity = '1' })
+        empty.forEach(t => { tasksEl.appendChild(t); t.style.opacity = '1' })
+      }, 150)
+    }
+
+    function createTaskLine(text="", onChange, tasksEl){
+      const div = document.createElement('div')
+      div.className = 'task'
+      const cb = document.createElement('input')
+      cb.type = 'checkbox'
+      const input = document.createElement('input')
+      input.type = 'text'
+      input.value = text
+
+      cb.addEventListener('change', ()=>{
+        if(cb.checked){
+          div.classList.add('removed')
+          setTimeout(()=>{
+            input.value = ''
+            cb.checked = false
+            div.classList.remove('removed')
+            if(onChange) onChange()
+            reorderTasks(tasksEl)
+          }, 300)
+        }
+      })
+
+      input.addEventListener('keydown', e => {
+        if(e.key === 'Enter'){
+          e.preventDefault();
+          if(onChange) onChange();
+          reorderTasks(tasksEl);
+        }
+      })
+
+      div.appendChild(cb)
+      div.appendChild(input)
+      return div
+    }
+
+    function initPostit(postit){
+      const id = postit.dataset.id
+      const titleEl = postit.querySelector('[data-prop="title"]')
+      const tasksEl = postit.querySelector('[data-prop="tasks"]')
+      const colorSelect = postit.querySelector('[data-action="color"]')
+      const clearBtn = postit.querySelector('[data-action="clear"]')
+
+      function doSave(){
+        const title = titleEl.textContent.trim()
+        const tasks = Array.from(tasksEl.querySelectorAll('input[type="text"]')).map(inp=>inp.value.trim())
+        const color = postit.dataset.color
+        saveNote(id, { title, tasks, color })
+      }
+
+      const data = loadNote(id)
+      if(data){
+        titleEl.textContent = data.title || 'Titre'
+        tasksEl.innerHTML = ''
+        for(let i=0;i<5;i++){
+          const text = data.tasks && data.tasks[i] ? data.tasks[i] : ''
+          tasksEl.appendChild(createTaskLine(text, doSave, tasksEl))
+        }
+        reorderTasks(tasksEl)
+        postit.dataset.color = data.color || 'yellow'
+        colorSelect.value = postit.dataset.color
+      } else {
+        titleEl.textContent = 'Titre'
+        tasksEl.innerHTML = ''
+        for(let i=0;i<5;i++) tasksEl.appendChild(createTaskLine("", doSave, tasksEl))
+        reorderTasks(tasksEl)
+        postit.dataset.color = postit.dataset.color || 'yellow'
+        colorSelect.value = postit.dataset.color
+      }
+
+      titleEl.addEventListener('input', doSave)
+      colorSelect.addEventListener('change', ()=>{ postit.dataset.color = colorSelect.value; doSave() })
+      clearBtn.addEventListener('click', ()=>{
+        titleEl.textContent = 'Titre'
+        tasksEl.innerHTML = ''
+        for(let i=0;i<5;i++) tasksEl.appendChild(createTaskLine("", doSave, tasksEl))
+        reorderTasks(tasksEl)
+        saveNote(id, { title:'Titre', tasks:["","","","",""], color: postit.dataset.color })
+      })
+    }
+
+    document.addEventListener('DOMContentLoaded', ()=>{
+      document.querySelectorAll('.postit').forEach(p => initPostit(p))
+    })
+  </script>
+</body>
+</html>
